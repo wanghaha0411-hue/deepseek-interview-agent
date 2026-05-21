@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <title>DeepSeek 面试准备助手</title>
+    <meta name="description" content="基于 DeepSeek 和 GPT Researcher 的中文面试准备助手">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="./static/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/site/styles.css" />
+    <style>
+        .avatar {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+        }
+
+        .agent-name {
+            text-align: center;
+        }
+
+        .agent-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .agent-choices {
+            display: none;
+        }
+
+        .btn-show {
+            display: none;
+        }
+
+        /* Icon button style for inline buttons */
+        .icon-button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 5px;
+            margin-left: 5px;
+            border-radius: 4px;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        .icon-button:hover {
+            background-color: rgba(123, 104, 238, 0.1); /* Placeholder, adjust in styles.css */
+        }
+
+        .icon-button:active {
+        }
+
+        /* Ensure buttons are properly aligned in headings */
+        h2 .icon-button, h2 .expand-button {
+            vertical-align: middle;
+            font-size: 0.8em;
+        }
+        
+        /* New navigation buttons in the top-right corner */
+        .nav-buttons {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 100;
+        }
+
+        .interview-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .interview-grid .full-width {
+            grid-column: 1 / -1;
+        }
+
+        @media (max-width: 768px) {
+            .interview-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Navigation Buttons (moved from top bar) -->
+    <div class="nav-buttons">
+        <div id="websocketPanelOpenBtn" class="top-websocket-button">
+            <i class="fas fa-network-wired"></i> 状态
+        </div>
+        <div id="historyPanelOpenBtn" class="top-history-button">
+            <i class="fas fa-history"></i> 历史
+        </div>
+    </div>
+
+    <!-- WebSocket Status Panel -->
+    <div class="websocket-panel" id="websocketPanel">
+        <div class="websocket-panel-header">
+            <h3><i class="fas fa-plug"></i> 连接状态</h3>
+            <div class="websocket-panel-actions">
+                <button id="websocketPanelToggle" class="websocket-action-btn" title="关闭面板">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+            </div>
+        </div>
+        <div class="websocket-status">
+            <div class="status-item">
+                <span class="status-label">连接：</span>
+                <span class="status-value" id="connectionStatus">未连接</span>
+                <span class="status-indicator" id="connectionIndicator"></span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">任务：</span>
+                <span class="status-value" id="researchStatus">空闲</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">连接时长：</span>
+                <span class="status-value" id="connectionDuration">-</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">最近活动：</span>
+                <span class="status-value" id="lastActivity">-</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">连接状态码：</span>
+                <span class="status-value" id="readyState">-</span>
+            </div>
+            <div class="status-divider"></div>
+            <div class="status-item">
+                <span class="status-label">连接尝试：</span>
+                <span class="status-value" id="connectionAttempts">0</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">已收消息：</span>
+                <span class="status-value" id="messagesReceived">0</span>
+            </div>
+            <div class="status-divider"></div>
+            <div class="status-item">
+                <span class="status-label">当前任务：</span>
+                <span class="status-value" id="currentTask">-</span>
+            </div>
+        </div>
+    </div>
+
+    <section class="landing">
+        <div class="max-w-5xl mx-auto text-center">
+            <h1 class="text-4xl font-extrabold mx-auto lg:text-7xl">
+                DeepSeek <br>
+                <span
+                    style="background-image:linear-gradient(to right, #9867F0, #ED4E50); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">面试准备助手</span>
+            </h1>
+            <p class="max-w-6xl mx-auto text-gray-600 mt-8" style="font-size:20px">
+                输入公司、岗位 JD 和你的简历，自动检索公开资料并生成面试准备报告。<br>
+                报告会覆盖岗位画像、简历匹配度、项目追问、高频技术题、复习计划和来源可信度。
+            </p>
+            <a href="#form" class="btn btn-primary">开始准备</a>
+        </div>
+    </section>
+
+    <main class="container" id="form">
+        <div class="agent-item"><img src="/static/gptr-logo.png" class="avatar" alt="面试准备助手"></div>
+        <form method="POST" class="mt-3" id="researchForm">
+            <div class="interview-grid">
+                <div class="form-group">
+                    <label for="companyName" class="agent-question">目标公司</label>
+                    <input id="companyName" name="company_name" class="form-control highlight-connection" placeholder="例如：美团、字节跳动、腾讯" required autocomplete="organization">
+                </div>
+                <div class="form-group">
+                    <label for="jobTitle" class="agent-question">目标岗位</label>
+                    <input id="jobTitle" name="job_title" class="form-control highlight-connection" placeholder="例如：后端开发实习生、算法实习生" required autocomplete="on">
+                </div>
+                <div class="form-group">
+                    <label for="prepDays" class="agent-question">准备周期（天）</label>
+                    <input id="prepDays" name="prep_days" type="number" min="1" max="60" value="7" class="form-control highlight-connection">
+                </div>
+                <div class="form-group">
+                    <label for="techFocus" class="agent-question">技术方向</label>
+                    <input id="techFocus" name="tech_focus" class="form-control highlight-connection" placeholder="例如：Java 后端 / Python Agent / CV 算法">
+                </div>
+                <div class="form-group full-width">
+                    <label for="jobDescription" class="agent-question">岗位 JD</label>
+                    <div class="document-upload-tools">
+                        <input type="file" id="jdDocumentInput" class="document-input" accept=".png,.jpg,.jpeg,.bmp,.webp,.tif,.tiff,.pdf">
+                        <button type="button" id="parseJdDocumentBtn" class="btn btn-secondary btn-sm">
+                            <i class="fas fa-file-image"></i> 识别 JD 截图/PDF
+                        </button>
+                        <span id="jdDocumentStatus" class="document-status">支持图片和 PDF，PDF 会逐页转图片后 OCR。</span>
+                    </div>
+                    <textarea id="jobDescription" name="job_description" class="form-control highlight-connection" rows="5" placeholder="粘贴招聘 JD，包括岗位职责、任职要求、加分项等" required autocomplete="on"></textarea>
+                </div>
+                <div class="form-group full-width">
+                    <label for="resumeText" class="agent-question">我的简历 / 项目经历</label>
+                    <div class="document-upload-tools">
+                        <input type="file" id="resumeDocumentInput" class="document-input" accept=".png,.jpg,.jpeg,.bmp,.webp,.tif,.tiff,.pdf">
+                        <button type="button" id="parseResumeDocumentBtn" class="btn btn-secondary btn-sm">
+                            <i class="fas fa-id-card"></i> 识别简历截图/PDF
+                        </button>
+                        <span id="resumeDocumentStatus" class="document-status">识别后会回填到文本框，可再保存到候选人资料库。</span>
+                    </div>
+                    <textarea id="resumeText" name="resume_text" class="form-control highlight-connection" rows="6" placeholder="可留空：系统会从候选人资料库 RAG 检索；也可以粘贴新的简历或项目经历" autocomplete="on"></textarea>
+                    <div class="mt-2 d-flex flex-wrap align-items-center" style="gap: 8px;">
+                        <button type="button" id="saveProfileBtn" class="btn btn-secondary btn-sm">
+                            保存/覆盖候选人资料库
+                        </button>
+                        <button type="button" id="loadProfileBtn" class="btn btn-secondary btn-sm">
+                            载入资料库
+                        </button>
+                        <span id="profileStatus" class="text-muted" style="font-size: 0.8rem;">资料库状态：检查中...</span>
+                    </div>
+                    <small class="text-muted">资料库存储在本地项目目录，生成报告时会按岗位和 JD 自动检索相关简历/项目片段。</small>
+                </div>
+                <div class="form-group full-width">
+                    <label for="task" class="agent-question">补充要求（可选）</label>
+                    <textarea id="task" name="task" class="form-control highlight-connection" rows="3" placeholder="例如：重点准备项目深挖 / 算法题弱 / 希望生成 7 天冲刺计划" autocomplete="on"></textarea>
+                </div>
+                <input type="radio" name="agent" id="autoAgent" value="面试准备助手" checked hidden>
+            </div>
+            <div class="form-group">
+                <div class="row">
+
+
+                </div>
+                <button type="button" id="btnShowAuto" class="btn btn-secondary mt-3 btn-show">自动 Agent</button>
+            </div>
+            <div class="form-group">
+                <label for="report_type" class="agent-question">报告类型</label>
+                <select name="report_type" id="report_type" class="form-control highlight-connection" required>
+                    <option value="research_report">标准版 - 速度较快，适合首次演示</option>
+                    <option value="detailed_report">深入版 - 子主题更多，耗时更长</option>
+                    <option value="resource_report">资料版 - 侧重信息源整理</option>
+                    <option value="deep">深度研究 - 更慢，消耗更多 token</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="tone" class="agent-question">报告风格</label>
+                <select name="tone" id="tone" class="form-control highlight-connection" required>
+                    <option value="Analytical">分析型 - 适合面试准备和短板定位</option>
+                    <option value="Objective">客观型 - 平衡呈现事实和建议</option>
+                    <option value="Formal">正式型 - 更像书面报告</option>
+                    <option value="Informative">信息型 - 侧重清晰解释</option>
+                    <option value="Critical">批判型 - 更强调风险和不足</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="report_source" class="agent-question">资料来源</label>
+                <p class="text-left mt-0 pt-0" style="font-size: 0.7rem;">默认使用公开网页；后续也可以接入本地简历文档或知识库。</p>
+                <select name="report_source" id="report_source" class="form-control highlight-connection" required>
+                    <option value="web">公开网页</option>
+                    <option value="local">本地文档</option>
+                    <option value="hybrid">网页 + 本地文档</option>
+                    <option value="azure">Azure 存储</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="maxSearchResults" class="agent-question">每个搜索问题抓取的网站数量</label>
+                <input type="number" class="form-control highlight-connection" id="maxSearchResults" name="max_search_results" min="1" max="20" value="3">
+                <small class="text-muted">建议演示时填 3，速度和成本更可控。</small>
+            </div>
+            <div class="form-group">
+                <label for="queryDomains" class="form-label">限定搜索域名（可选）</label>
+                <input type="text" class="form-control highlight-connection" id="queryDomains" name="query_domains" placeholder="多个域名用英文逗号分隔" autocomplete="on">
+                <small class="text-muted">例如：jobs.bytedance.com, tech.meituan.com, zhipin.com</small>
+            </div>
+
+            <!-- MCP 配置 -->
+            <div class="form-group">
+                <div class="mcp-section">
+                    <div class="mcp-header">
+                        <label for="mcpEnabled" class="form-label">
+                            <input type="checkbox" id="mcpEnabled" name="mcp_enabled" class="mcp-toggle">
+                            启用 MCP（模型上下文协议）
+                        </label>
+                        <button type="button" id="mcpInfoBtn" class="mcp-info-btn" title="了解 MCP">
+                            <i class="fas fa-info-circle"></i>
+                        </button>
+                    </div>
+                    <small class="text-muted">通过 MCP 连接外部工具和数据源；第一版演示建议先关闭。</small>
+                    
+                    <div id="mcpConfigSection" class="mcp-config-section" style="display: none;">
+                        <div class="mcp-presets">
+                            <label class="form-label">快速预设</label>
+                            <div class="preset-buttons">
+                                <button type="button" class="btn btn-outline-secondary btn-sm preset-btn" data-preset="github">
+                                    <i class="fab fa-github"></i> GitHub
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm preset-btn" data-preset="tavily">
+                                    <i class="fas fa-search"></i> Tavily 网页搜索
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm preset-btn" data-preset="filesystem">
+                                    <i class="fas fa-folder"></i> 本地文件
+                                </button>
+                            </div>
+                            <small class="text-muted">点击预设会把 MCP 配置加入下方 JSON。</small>
+                        </div>
+
+                        <div class="mcp-config-group">
+                            <label for="mcpConfig" class="form-label">MCP 服务配置</label>
+                            <textarea id="mcpConfig" name="mcp_config" class="form-control mcp-config-textarea" rows="8" placeholder="粘贴 MCP 服务 JSON 数组...">[]</textarea>
+                            <div class="mcp-config-status">
+                                <span id="mcpConfigStatus" class="mcp-status-text">JSON 有效</span>
+                                <button type="button" id="mcpFormatBtn" class="btn btn-sm btn-secondary">
+                                    <i class="fas fa-code"></i> 格式化 JSON
+                                </button>
+                            </div>
+                            <small class="text-muted">
+                                每个 MCP 服务通常包含 <code>name</code>、<code>command</code>、<code>args</code> 和可选 <code>env</code>。
+                                <a href="#" id="mcpExampleLink">查看示例</a>
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <input type="submit" value="生成面试准备报告" class="btn btn-primary button-padding" id="submitButton">
+        </form>
+
+        <!-- 报告日志下载 -->
+        <div class="margin-div" id="jsonButtonContainer" style="display: none; text-align: right; margin-bottom: 10px;">
+            <a id="downloadLinkJsonTop" href="#" class="report-action-btn disabled" target="_blank" rel="noopener noreferrer">
+                <i class="fas fa-file-code"></i> JSON
+            </a>
+        </div>
+
+        <div class="margin-div research-output-container">
+            <h2><div id="modernSpinner" class="modern-spinner"></div> 研究进度 <button id="expandOutputBtn" class="expand-button" title="展开"><i class="fas fa-expand-alt"></i></button></h2>
+            <p class="mt-2 text-left" style="font-size: 0.8rem;">
+                这里会实时展示 Agent 拆解问题、搜索资料、整理上下文和生成报告的过程。</p>
+            <div id="output"></div>
+        </div>
+        <div class="images_div">
+            <div id="selectedImagesContainer" style="display: none;"></div>
+        </div>
+        <div class="margin-div report-container">
+            <h2>面试准备报告
+                <button id="copyToClipboardTop" class="icon-button" title="复制" style="display: none;">
+                    <i class="fas fa-copy"></i>
+                </button>
+                <button id="expandReportBtn" class="expand-button" title="展开">
+                    <i class="fas fa-expand-alt"></i>
+                </button>
+            </h2>
+            <!-- 报告下载按钮 -->
+            <div class="report-actions" style="display: none;">
+                <a id="downloadLinkTop" href="#" class="report-action-btn disabled" target="_blank" rel="noopener noreferrer">
+                    <i class="fas fa-file-pdf"></i> PDF
+                </a>
+                <a id="downloadLinkWordTop" href="#" class="report-action-btn disabled" target="_blank" rel="noopener noreferrer">
+                    <i class="fas fa-file-word"></i> Word
+                </a>
+                <a id="downloadLinkMdTop" href="#" class="report-action-btn disabled" target="_blank" rel="noopener noreferrer">
+                    <i class="fas fa-file-lines"></i> Markdown
+                </a>
+            </div>
+            <div id="reportContainer"></div>
+            <div id="reportActions" style="display: none;">
+                <div class="alert alert-info" role="alert" id="status"></div>
+            </div>
+        </div>
+
+        <!-- 报告追问 -->
+        <div class="margin-div chat-container" id="chatContainer" style="display: none;">
+            <h2><i class="fas fa-comments"></i> 继续追问这份报告 <button id="expandChatBtn" class="expand-button" title="展开"><i class="fas fa-expand-alt"></i></button></h2>
+            <p class="text-muted">可以继续问某个项目如何回答、某类八股怎么准备、复习计划怎么压缩。</p>
+            <div id="chatMessages" class="chat-messages"></div>
+            <div class="chat-input-container">
+                <textarea id="chatInput" class="form-control chat-input" placeholder="输入你想继续追问的问题..." rows="2"></textarea>
+                <button id="voiceInputBtn" class="btn btn-secondary" title="语音输入">
+                    <i class="fas fa-microphone"></i>
+                </button>
+                <button id="sendChatBtn" class="btn btn-primary">
+                    <i class="fas fa-paper-plane"></i> 发送
+                </button>
+            </div>
+        </div>
+
+        <!-- 固定底部下载栏 -->
+    </main>
+
+    <!-- 历史记录面板 -->
+    <div class="history-panel" id="historyPanel">
+        <div class="history-panel-header">
+            <h3><i class="fas fa-history"></i> 历史记录</h3>
+            <div class="history-panel-actions">
+                <button id="historyPanelToggle" class="history-action-btn" title="关闭面板">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+        <div class="history-panel-search">
+            <input type="text" id="historySearch" placeholder="搜索历史记录...">
+            <button id="historySearchBtn" class="history-action-btn" title="搜索">
+                <i class="fas fa-search"></i>
+            </button>
+        </div>
+        <div class="history-panel-filters">
+            <select id="historySortOrder">
+                <option value="newest">最新优先</option>
+                <option value="oldest">最早优先</option>
+            </select>
+            <!-- JS 会在这里添加导入/导出按钮 -->
+            <button id="historyClearBtn" class="history-action-btn" title="清空历史">
+                <i class="fas fa-trash-alt"></i>
+            </button>
+        </div>
+        <div class="history-panel-entries" id="historyEntries">
+            <!-- 历史记录会动态渲染 -->
+        </div>
+    </div>
+    
+    <!-- 底部下载栏 -->
+    <div class="sticky-downloads-bar" id="stickyDownloadsBar" style="display: none;">
+        <div class="download-buttons-container">
+            <a id="copyToClipboard" class="download-option-btn disabled">
+                <i class="fas fa-copy"></i> 复制 Markdown
+            </a>
+            <a id="downloadLinkMd" href="#" class="download-option-btn disabled" target="_blank" rel="noopener noreferrer">
+                <i class="fas fa-file-lines"></i> Markdown
+            </a>
+            <a id="downloadLink" href="#" class="download-option-btn disabled" target="_blank" rel="noopener noreferrer">
+                <i class="fas fa-file-pdf"></i> PDF
+            </a>
+            <a id="downloadLinkWord" href="#" class="download-option-btn disabled" target="_blank" rel="noopener noreferrer">
+                <i class="fas fa-file-word"></i> Word
+            </a>
+            <a id="downloadLinkJson" href="#" class="download-option-btn disabled" target="_blank" rel="noopener noreferrer">
+                <i class="fas fa-file-code"></i> 日志 JSON
+            </a>
+        </div>
+    </div>
+
+    <footer>
+        <p>
+            <a target="_blank" href="https://gptr.dev">项目主页</a> |
+            <a target="_blank" href="https://github.com/assafelovic/gpt-researcher">GitHub</a> |
+            <a target="_blank" href="https://discord.gg/spBgZmm3Xe">Discord</a>
+        </p>
+        <p>基于 GPT Researcher 改造的 DeepSeek 面试准备助手</p>
+    </footer>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/showdown/1.9.1/showdown.min.js"></script>
+    <script src="/site/scripts.js"></script>
+    <script>
+        // Auto-resize textarea as content grows
+        const taskTextarea = document.getElementById('task');
+        if (taskTextarea) {
+            // Set initial height
+            taskTextarea.setAttribute('style', 'height: 38px; overflow-y: hidden;');
+
+            // Function to resize textarea based on content
+            const resizeTextarea = () => {
+                taskTextarea.style.height = 'auto';
+                taskTextarea.style.height = taskTextarea.scrollHeight + 'px';
+            };
+
+            // Add event listeners for input and focus
+            taskTextarea.addEventListener('input', resizeTextarea);
+            taskTextarea.addEventListener('focus', resizeTextarea);
+        }
+
+        // Ensure feature panels are positioned correctly on window resize
+        window.addEventListener('resize', function () {
+            // Adjust the feature panel width based on screen size
+            const viewportWidth = window.innerWidth;
+            const featurePanel = document.querySelector('.feature-panel');
+
+            if (featurePanel) {
+                if (viewportWidth < 1400) {
+                    featurePanel.style.display = 'none';
+                } else {
+                    featurePanel.style.display = 'block';
+                    // Adjust width based on screen size
+                    const panelWidth = Math.min(280, Math.max(200, viewportWidth * 0.15));
+                    featurePanel.style.width = `${panelWidth}px`;
+                }
+            }
+        });
+    </script>
+</body>
+
+</html>
